@@ -10,8 +10,17 @@ export const themes = [
   "bird-ui",
   "bird-ui-light",
   "mastodon",
+  "mastodon-white-interactions",
   "mastodon-light",
 ] as const;
+
+export const themeBackgrounds: Record<(typeof themes)[number], string> = {
+  "bird-ui": "#1e2028",
+  "bird-ui-light": "#f7f9f9",
+  mastodon: "#313543",
+  "mastodon-white-interactions": "#313543",
+  "mastodon-light": "#ffffff",
+};
 
 export type Theme = (typeof themes)[number];
 export type InteractionsPreference =

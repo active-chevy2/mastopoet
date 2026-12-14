@@ -1,47 +1,33 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef } from "react";
+import { useHandlebarDrag } from "../utils/use-handlebar-drag";
 
 interface HandlebarProps {
   width: number;
   setWidth: (width: number) => void;
   side: "right" | "left";
 }
-export default function HorizontalHandlerbar({
+export default function HorizontalHandlebar({
   width,
   setWidth,
   side,
 }: HandlebarProps) {
-  const [holding, setHolding] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const handleMouseDown = useCallback(() => {
-    setHolding(true);
-
+  const { holding, onPointerDown } = useHandlebarDrag(() => {
     const x =
       side === "left"
         ? (ref.current?.getBoundingClientRect().left || 0) + width / 2 + 4 // 4 for centering
         : (ref.current?.getBoundingClientRect().right || 0) - width / 2 - 4;
 
-    const mouseMove = (event: MouseEvent) => {
+    return (event) => {
       const difference = side === "left" ? x - event.pageX : event.pageX - x;
       setWidth(difference * 2);
     };
-
-    document.addEventListener(
-      "mouseup",
-      () => {
-        setHolding(false);
-        document.removeEventListener("mousemove", mouseMove);
-      },
-      { once: true },
-    );
-
-    document.addEventListener("mousemove", mouseMove);
-  }, [width]);
+  });
 
   return (
     <div
       className={`handlebar ${side}`}
-      onMouseDown={handleMouseDown}
-      onTouchStart={handleMouseDown}
+      onPointerDown={onPointerDown}
       ref={ref}
     >
       <svg

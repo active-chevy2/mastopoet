@@ -1,4 +1,8 @@
+import { useState } from "react";
 import { InteractionsPreference, Options, Theme } from "../config";
+
+const toHexColor = (value: string) =>
+  /^#[0-9a-f]{6}$/i.test(value) ? value : "#6364ff";
 
 interface OptionsProps {
   options: Options;
@@ -21,6 +25,9 @@ export default function OptionsEditor({
   setOptions,
   width,
 }: OptionsProps) {
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customBackground, setCustomBackground] = useState(options.background);
+
   return (
     <div className="options-editor">
       <div className="option-stack">
@@ -128,13 +135,13 @@ export default function OptionsEditor({
               background: "transparent",
             }}
             onClick={() => {
-              const background = prompt(
-                `Set the background manually by providing value for 'background' prop.\nYou can find gradients on websites like uigradients.com`,
-              );
-              if (!background) return;
-              setOptions({ ...options, background });
+              setCustomBackground(options.background);
+              setCustomOpen((open) => !open);
             }}
-            aria-label="Set custom gradient"
+            aria-label="Set custom background"
+            aria-expanded={customOpen}
+            aria-controls="custom-background-popover"
+            data-testid="custom-background-toggle"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -154,6 +161,52 @@ export default function OptionsEditor({
             </svg>
           </button>
         </div>
+        {customOpen && (
+          <form
+            className="custom-background"
+            id="custom-background-popover"
+            data-testid="custom-background-popover"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!customBackground.trim()) return;
+              setOptions({ ...options, background: customBackground.trim() });
+              setCustomOpen(false);
+            }}
+          >
+            <label htmlFor="custom-background-color">Solid colour</label>
+            <input
+              id="custom-background-color"
+              type="color"
+              value={toHexColor(customBackground)}
+              onChange={(event) => {
+                setCustomBackground(event.currentTarget.value);
+                setOptions({ ...options, background: event.currentTarget.value });
+              }}
+            />
+            <label htmlFor="custom-background-css">
+              CSS background (e.g. a gradient from uigradients.com)
+            </label>
+            <input
+              id="custom-background-css"
+              type="text"
+              value={customBackground}
+              placeholder="linear-gradient(to right, #fc5c7d, #6a82fb)"
+              onChange={(event) => setCustomBackground(event.currentTarget.value)}
+            />
+            <div className="custom-background-actions">
+              <button type="submit" className="render-button">
+                Apply
+              </button>
+              <button
+                type="button"
+                className="render-button secondary"
+                onClick={() => setCustomOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

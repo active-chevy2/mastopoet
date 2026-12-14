@@ -1,9 +1,9 @@
-import { Ref, forwardRef, useMemo, useRef } from "react";
-import PostItem, { Post, PostItemProps } from "./PostItem";
+import { Ref, useEffect, useMemo, useRef, useState } from "react";
+import PostItem, { Post } from "./PostItem";
 import { Options, maxHeight, maxWidth } from "../config";
-import HorizontalHandlerbar from "./HorizontalHandlebar";
-import VerticalHandlerbar from "./VerticalHandlebar";
-import DiagonalHandlerbar from "./DiagonalHandlebar";
+import HorizontalHandlebar from "./HorizontalHandlebar";
+import VerticalHandlebar from "./VerticalHandlebar";
+import DiagonalHandlebar from "./DiagonalHandlebar";
 
 interface PostContainerProps {
   post: Post;
@@ -30,15 +30,13 @@ export default function PostContainer({
 }: PostContainerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const sizeRef = useRef<HTMLDivElement>(null);
+  const [viewportWidth, setViewportWidth] = useState(window.innerWidth);
 
-  const PostItemReffed = useMemo(
-    () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      forwardRef<HTMLDivElement, PostItemProps>((props, ref) => (
-        <PostItem {...props} refInstance={ref} />
-      )),
-    [post],
-  );
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useMemo(() => {
     if (!sizeRef.current) return;
@@ -47,21 +45,18 @@ export default function PostContainer({
       : "";
   }, [rendering]);
 
+  const fitsDesktop = viewportWidth > 608 + maxWidth;
+
   return (
     <div className="flex-center">
       {/** Scaling, width 600px + 8px for handles */}
       <div
         style={{
-          padding:
-            window.screen.width > 608 + maxWidth
-              ? `${(maxHeight - height) / 2}px ${(maxWidth - width) / 2}px`
-              : "0",
+          padding: fitsDesktop
+            ? `${(maxHeight - height) / 2}px ${(maxWidth - width) / 2}px`
+            : "0",
           transform: `scale(${
-            window.screen.width > 608 + maxWidth
-              ? 1
-              : rendering
-              ? 1
-              : window.innerWidth / (608 + width)
+            fitsDesktop ? 1 : rendering ? 1 : viewportWidth / (608 + width)
           })`,
         }}
         ref={sizeRef}
@@ -77,41 +72,41 @@ export default function PostContainer({
           }}
           ref={screenshotRef}
         >
-          <HorizontalHandlerbar width={width} setWidth={setWidth} side="left" />
-          <DiagonalHandlerbar
+          <HorizontalHandlebar width={width} setWidth={setWidth} side="left" />
+          <DiagonalHandlebar
             width={width}
             setWidth={setWidth}
             height={height}
             setHeight={setHeight}
             side="left"
           />
-          <VerticalHandlerbar
+          <VerticalHandlebar
             height={height}
             setHeight={setHeight}
             side={"top"}
           />
           <div>
-            <PostItemReffed
-              ref={ref}
+            <PostItem
+              refInstance={ref}
               interactionsPref={options.interactions}
               post={post}
               onImageLoadError={onImageLoadError}
               options={options}
             />
           </div>
-          <VerticalHandlerbar
+          <VerticalHandlebar
             height={height}
             setHeight={setHeight}
             side={"bottom"}
           />
-          <DiagonalHandlerbar
+          <DiagonalHandlebar
             width={width}
             setWidth={setWidth}
             height={height}
             setHeight={setHeight}
             side="right"
           />
-          <HorizontalHandlerbar
+          <HorizontalHandlebar
             width={width}
             setWidth={setWidth}
             side="right"

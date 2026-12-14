@@ -12,6 +12,7 @@ import {
   defaultWidth,
   maxHeight,
   maxWidth,
+  themeBackgrounds,
   welcomePost,
 } from "../config";
 import SearchForm from "../components/SearchForm";
@@ -21,6 +22,8 @@ import fetchPost from "../instance/_main";
 
 import CORSAlert from "../components/CORSAlert";
 import addExif from "../utils/piexif";
+
+type ExportFormat = "jpg" | "png";
 
 function IndexPage() {
   const [post, setPost] = useState<Post>(welcomePost);
@@ -49,25 +52,40 @@ function IndexPage() {
 
   /** Screenshotting */
   const screenshotRef = useRef<HTMLDivElement>(null);
-  const exportImage = async () => {
+  const exporting = useRef(false);
+  const [format, setFormat] = useState<ExportFormat>("jpg");
+  const exportImage = (nextFormat: ExportFormat) => {
+    setFormat(nextFormat);
+    setMessage("");
     setRendering(true);
   };
 
   useEffect(() => {
-    if (!rendering) return;
+    if (!rendering || exporting.current) return;
+    exporting.current = true;
     (async () => {
-      if (screenshotRef.current) {
+      try {
+        if (!screenshotRef.current) return;
+        const isPng = format === "png";
         const canvas = await html2canvas(screenshotRef.current, {
           allowTaint: true,
           useCORS: true,
           scale: options.scale,
-          backgroundColor: "#1e2028", // TODO: From theme!
+          backgroundColor: isPng ? null : themeBackgrounds[options.theme],
           ignoreElements: (element) => element.classList.contains("handlebar"),
         });
         const timeStamp = post?.date
           .toLocaleDateString("en-GB")
           .split("/")
           .join(""); // DDMMYYYY
+        const fileName = `mastopoet-${
+          post?.plainUsername || "unknown-user"
+        }-${timeStamp}.${format}`;
+
+        if (isPng) {
+          downloadURI(canvas.toDataURL("image/png"), fileName);
+          return;
+        }
 
         const dataUri = canvas.toDataURL("image/jpeg", 1.0);
         const altText = generateAltText(post, options).replaceAll(
@@ -82,31 +100,40 @@ function IndexPage() {
         ); // Need to make it safe for EXIF
 
         try {
-          downloadURI(
-            addExif(dataUri, altText),
-            `mastopoet-${
-              post?.plainUsername || "unknown-user"
-            }-${timeStamp}.jpg`,
-          );
+          downloadURI(addExif(dataUri, altText), fileName);
         } catch (e) {
           console.error(e);
-          try {
-            downloadURI(
-              dataUri,
-              `mastopoet-${
-                post?.plainUsername || "unknown-user"
-              }-${timeStamp}.jpg`,
-            );
-          } catch (e) {
-            setMessage("Saving failed due to CORS issues.");
-            return;
-          }
+          downloadURI(dataUri, fileName);
           setMessage("Saving with EXIF metadata failed.");
         }
+      } catch (e) {
+        console.error(e);
+        setMessage("Saving failed. Images may be blocked by CORS issues.");
+      } finally {
+        exporting.current = false;
+        setRendering(false);
       }
-      setRendering(false);
     })();
-  }, [rendering]);
+  }, [rendering, format, post, options]);
+
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
+    "idle",
+  );
+  const copyAlt = async () => {
+    try {
+      await copyAltText(post, options);
+      setCopyStatus("copied");
+    } catch (e) {
+      console.error(e);
+      setCopyStatus("error");
+    }
+  };
+
+  useEffect(() => {
+    if (copyStatus === "idle") return;
+    const timeout = setTimeout(() => setCopyStatus("idle"), 2500);
+    return () => clearTimeout(timeout);
+  }, [copyStatus]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -125,7 +152,7 @@ function IndexPage() {
         }
       })();
     }
-  }, []);
+  }, [setHeight, setWidth]);
 
   /** End screenshotting */
 
@@ -143,7 +170,9 @@ function IndexPage() {
           </a>
           )
         </p>
-        <p>{message}</p>
+        <p data-testid="message" role="status">
+          {message}
+        </p>
       </div>
       {corsHost !== "" && <CORSAlert host={corsHost} />}
 
@@ -157,10 +186,9 @@ function IndexPage() {
             setWidth(defaultWidth);
             setCorsHost("");
           } catch (e) {
-            if (e instanceof Error) {
-              return setMessage(e.message);
-            }
-            setMessage("Unknown error occurred");
+            setMessage(
+              e instanceof Error ? e.message : "Unknown error occurred",
+            );
           }
         }}
       />
@@ -177,18 +205,47 @@ function IndexPage() {
       >
         {post && (
           <>
-            <button className="render-button" onClick={exportImage}>
+            <button
+              className="render-button"
+              onClick={() => exportImage("jpg")}
+              disabled={rendering}
+              data-testid="download-jpg-button"
+            >
               Download .jpg
             </button>
             <button
               className="render-button"
-              onClick={() => copyAltText(post, options)}
+              onClick={() => exportImage("png")}
+              disabled={rendering}
+              data-testid="download-png-button"
             >
-              Copy ALT text
+              Download .png
+            </button>
+            <button
+              className="render-button"
+              onClick={copyAlt}
+              data-testid="copy-alt-button"
+            >
+              {copyStatus === "copied" ? "Copied!" : "Copy ALT text"}
+            </button>
+            <button
+              className="render-button secondary"
+              onClick={() => {
+                setWidth(defaultWidth);
+                setHeight(defaultHeight);
+              }}
+              data-testid="reset-padding-button"
+            >
+              Reset padding
             </button>
           </>
         )}
       </div>
+      {copyStatus === "error" && (
+        <p className="center-text" role="alert" data-testid="copy-error">
+          Could not copy to the clipboard. Check your browser permissions.
+        </p>
+      )}
       {post && (
         <PostContainer
           post={post}

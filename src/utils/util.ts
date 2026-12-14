@@ -1,51 +1,7 @@
 import { Post } from "../components/PostItem";
 import lang, { LangItem } from "../lang";
 import { Options } from "../config";
-
-const POST_REGEXES = [
-  /^\/@\w+(?:@[\w-.]+)?\/(\d+)$/, // instance.social/@user/postid
-  /^\/users\/\w+(?:@[\w-.]+)?\/statuses\/(\d+)$/, // instance.social/users/user/statuses/postid
-];
-
-/**
- * @deprecated Replacing with multi-instance support
- */
-export function parseUrl(inputURL: string) {
-  try {
-    const url = new URL(inputURL);
-    const regex = POST_REGEXES.find((regex) => url.pathname.match(regex));
-    if (!regex) return null;
-
-    const regexMatch = url.pathname.match(regex);
-    if (!regexMatch) return null;
-
-    const postId = parseInt(regexMatch[1]);
-
-    if (isNaN(postId)) return null;
-
-    return {
-      host: url.host,
-      protocol: url.protocol,
-      postId: regexMatch[1], // Not actually returning int, because ID's are too long for JavaScript :/
-    };
-  } catch (e) {
-    return null;
-  }
-}
-
-/**
- * @deprecated Replacing with multi-instance support
- */
-export const getPostApiPath = (id: string) => `/api/v1/statuses/${id}`;
-
-export const truncateString = (str: string, num: number) => {
-  const arr = Array.from(str);
-  if (arr.length > num) {
-    return arr.slice(0, num).join("") + "…";
-  } else {
-    return str;
-  }
-};
+import DOMPurify from "dompurify";
 
 export function downloadURI(uri: string, name: string) {
   const link = document.createElement("a");
@@ -82,11 +38,25 @@ export function formatDate(date: Date) {
   return `${month} ${day}, ${year}, ${hours}:${minutes}`;
 }
 
+/** Extracts readable plain text from (untrusted) HTML without touching the live DOM. */
+export function htmlToPlainText(html: string) {
+  const doc = new DOMParser().parseFromString(
+    DOMPurify.sanitize(html),
+    "text/html",
+  );
+  doc.querySelectorAll(".invisible").forEach((el) => el.remove());
+  doc
+    .querySelectorAll("img.emoji")
+    .forEach((img) => img.replaceWith(img.getAttribute("alt") ?? ""));
+  doc.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+  doc.querySelectorAll("p").forEach((p) => p.append("\n\n"));
+  return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function generateAltText(post: Post, options: Options) {
   const language = (lang[options.language] as LangItem) || lang.en;
 
-  const content =
-    document.getElementById("content")?.innerText || language.fetchError;
+  const content = htmlToPlainText(post.content);
 
   let attachmentsText = "";
   if (post.attachments.length === 1) {
@@ -123,7 +93,7 @@ export function generateAltText(post: Post, options: Options) {
         .join(", ")}`
     : "";
   const intro = language.intro
-    .replace("{displayName}", post.displayName)
+    .replace("{displayName}", htmlToPlainText(post.displayName))
     .replace("{username}", post.username)
     .replace("{date}", formatDate(post.date))
     .replace("{favourites}", `${post.favourites}`)
@@ -135,21 +105,27 @@ export function generateAltText(post: Post, options: Options) {
     .join("\n\n");
 }
 
-export async function copyAltText(post: Post, options: Options) {
+function legacyCopy(text: string) {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
   try {
-    const permRes = await navigator.permissions.query({
-      name: "clipboard-write",
-    } as never);
-
-    if (permRes.state === "denied" || permRes.state === "prompt")
-      throw new Error("Access to clipboard was blocked");
-  } catch (e) {
-    if (e instanceof TypeError) {
-      console.log("Browser does not support clipboard-write permission");
-    } else {
-      throw new Error("Access to clipboard was blocked");
-    }
+    if (!document.execCommand("copy")) throw new Error("Copy command failed");
+  } finally {
+    document.body.removeChild(textarea);
   }
+}
 
-  navigator.clipboard.writeText(generateAltText(post, options));
+// Must be called directly from a user gesture (click handler)
+export async function copyAltText(post: Post, options: Options) {
+  const text = generateAltText(post, options);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    legacyCopy(text);
+  }
 }

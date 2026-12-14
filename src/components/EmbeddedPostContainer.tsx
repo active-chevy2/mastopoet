@@ -1,5 +1,4 @@
-import { forwardRef, useMemo, useRef } from "react";
-import { Post, PostItemProps } from "./PostItem";
+import { Post } from "./PostItem";
 import { Options } from "../config";
 import EmbedPostItem from "./EmbedPostItem";
 
@@ -16,22 +15,9 @@ export default function EmbeddedPostContainer({
   width,
   options,
 }: PostContainerProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const sizeRef = useRef<HTMLDivElement>(null);
-
-  const PostItemReffed = useMemo(
-    () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      forwardRef<HTMLDivElement, PostItemProps>((props, ref) => (
-        <EmbedPostItem {...props} refInstance={ref} />
-      )),
-    [post],
-  );
-
   return (
     <div className="">
-      {/** Scaling, width 600px + 8px for handles */}
-      <div ref={sizeRef}>
+      <div>
         <div
           className={`theme-${options.theme} gradient-box ${
             width == 0 && height == 0 ? "" : "gradient"
@@ -43,8 +29,7 @@ export default function EmbeddedPostContainer({
           }}
         >
           <div>
-            <PostItemReffed
-              ref={ref}
+            <EmbedPostItem
               interactionsPref={options.interactions}
               post={post}
               onImageLoadError={() => null}
