@@ -6,6 +6,23 @@ export const defaultWidth = 200;
 export const maxHeight = 200; // Max height (of gradient) after message height
 export const defaultHeight = 100;
 
+export const maxPostChars = 500; // Longer posts are cut off with "..."
+
+export const ratios = [
+  { id: "1:1", label: "1:1 (Square)", w: 1, h: 1 },
+  { id: "4:3", label: "4:3 (Landscape)", w: 4, h: 3 },
+  { id: "3:4", label: "3:4 (Portrait)", w: 3, h: 4 },
+  { id: "5:4", label: "5:4 (Landscape)", w: 5, h: 4 },
+  { id: "4:5", label: "4:5 (Instagram portrait)", w: 4, h: 5 },
+  { id: "16:9", label: "16:9 (Wide landscape)", w: 16, h: 9 },
+  { id: "9:16", label: "9:16 (Story / phone screen)", w: 9, h: 16 },
+  { id: "1.91:1", label: "1.91:1 (Link card)", w: 191, h: 100 },
+] as const;
+
+export type RatioId = (typeof ratios)[number]["id"];
+
+export const defaultRatio: RatioId = "1:1";
+
 export const themes = [
   "bird-ui",
   "bird-ui-light",
@@ -36,6 +53,7 @@ export interface Options {
   background: string;
   scale: number;
   language: string;
+  ratio?: RatioId;
 }
 
 export const welcomePost: Post = {

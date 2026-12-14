@@ -267,6 +267,34 @@ body {
   position: relative;
 }
 
+.canvas-box {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.canvas-post {
+  flex: none;
+}
+
+.fit-layout .toot {
+  background-color: transparent !important;
+  box-sizing: border-box;
+  max-width: none !important;
+  padding: 28px !important;
+  width: 100% !important;
+}
+
+.post-measure {
+  left: -99999px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  visibility: hidden;
+}
+
 .gradient {
   /* fallback for old browsers */
   /* Chrome 10-25, Safari 5.1-6 */

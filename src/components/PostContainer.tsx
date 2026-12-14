@@ -1,35 +1,27 @@
-import { Ref, useEffect, useMemo, useRef, useState } from "react";
+import { Ref, useEffect, useState } from "react";
 import PostItem, { Post } from "./PostItem";
-import { Options, maxHeight, maxWidth } from "../config";
-import HorizontalHandlebar from "./HorizontalHandlebar";
-import VerticalHandlebar from "./VerticalHandlebar";
-import DiagonalHandlebar from "./DiagonalHandlebar";
+import { Options, themeBackgrounds } from "../config";
+import { FitLayout } from "../utils/use-canvas-size";
 
 interface PostContainerProps {
   post: Post;
-  height: number;
-  setHeight: (val: number) => void;
-  width: number;
-  setWidth: (val: number) => void;
+  layout: FitLayout;
   rendering: boolean;
   screenshotRef: Ref<HTMLDivElement>;
+  measureRef: Ref<HTMLDivElement>;
   options: Options;
   onImageLoadError: (host: string) => void;
 }
 
 export default function PostContainer({
   post,
-  height,
-  setHeight,
-  width,
-  setWidth,
+  layout,
   rendering,
   screenshotRef,
+  measureRef,
   options,
   onImageLoadError,
 }: PostContainerProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const sizeRef = useRef<HTMLDivElement>(null);
   const [viewportWidth, setViewportWidth] = useState(window.innerWidth);
 
   useEffect(() => {
@@ -38,79 +30,51 @@ export default function PostContainer({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  useMemo(() => {
-    if (!sizeRef.current) return;
-    sizeRef.current.style.height = rendering
-      ? `${Math.ceil(sizeRef.current.clientHeight)}px`
-      : "";
-  }, [rendering]);
-
-  const fitsDesktop = viewportWidth > 608 + maxWidth;
+  const { canvas } = layout;
+  const scale = rendering ? 1 : Math.min(1, (viewportWidth - 16) / canvas.width);
+  const radius = Math.round(canvas.width * 0.03);
 
   return (
     <div className="flex-center">
-      {/** Scaling, width 600px + 8px for handles */}
+      <div
+        className={`theme-${options.theme} fit-layout post-measure`}
+        ref={measureRef}
+        aria-hidden="true"
+      >
+        <PostItem
+          interactionsPref={options.interactions}
+          post={post}
+          onImageLoadError={() => undefined}
+          options={options}
+        />
+      </div>
       <div
         style={{
-          padding: fitsDesktop
-            ? `${(maxHeight - height) / 2}px ${(maxWidth - width) / 2}px`
-            : "0",
-          transform: `scale(${
-            fitsDesktop ? 1 : rendering ? 1 : viewportWidth / (608 + width)
-          })`,
+          width: canvas.width * scale,
+          height: canvas.height * scale,
         }}
-        ref={sizeRef}
       >
         <div
-          className={`theme-${options.theme} gradient-box ${
-            width == 0 && height == 0 ? "" : "gradient"
-          } dynamic-padding`}
+          className={`theme-${options.theme} fit-layout canvas-box`}
           style={{
-            padding: `${height / 2}px ${width / 2}px`,
-            borderRadius: rendering ? "0" : "1rem",
-            background: width == 0 && height == 0 ? "" : options.background,
+            width: canvas.width,
+            height: canvas.height,
+            borderRadius: radius,
+            background: themeBackgrounds[options.theme],
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
           }}
           ref={screenshotRef}
+          data-testid="canvas-box"
         >
-          <HorizontalHandlebar width={width} setWidth={setWidth} side="left" />
-          <DiagonalHandlebar
-            width={width}
-            setWidth={setWidth}
-            height={height}
-            setHeight={setHeight}
-            side="left"
-          />
-          <VerticalHandlebar
-            height={height}
-            setHeight={setHeight}
-            side={"top"}
-          />
-          <div>
+          <div className="canvas-post" style={{ width: layout.postWidth }}>
             <PostItem
-              refInstance={ref}
               interactionsPref={options.interactions}
               post={post}
               onImageLoadError={onImageLoadError}
               options={options}
             />
           </div>
-          <VerticalHandlebar
-            height={height}
-            setHeight={setHeight}
-            side={"bottom"}
-          />
-          <DiagonalHandlebar
-            width={width}
-            setWidth={setWidth}
-            height={height}
-            setHeight={setHeight}
-            side="right"
-          />
-          <HorizontalHandlebar
-            width={width}
-            setWidth={setWidth}
-            side="right"
-          />
         </div>
       </div>
     </div>
