@@ -10,7 +10,7 @@ import {
 import emojiRegex from "emoji-regex";
 import emoji from "emojilib";
 import PostContainer from "../components/PostContainer";
-import usePostSize, { fitRatio } from "../utils/use-canvas-size";
+import useFitLayout from "../utils/use-canvas-size";
 import {
   Options,
   defaultRatio,
@@ -47,13 +47,13 @@ function IndexPage() {
           language: "en",
         },
   );
-  const postRef = useRef<HTMLDivElement>(null);
-  const postSize = usePostSize(postRef, [post, options.theme, options.interactions]);
-  const canvas = fitRatio(
-    postSize.width,
-    postSize.height,
-    options.ratio ?? defaultRatio,
-  );
+  const measureRef = useRef<HTMLDivElement>(null);
+  const layout = useFitLayout(measureRef, options.ratio ?? defaultRatio, [
+    post,
+    options.theme,
+    options.interactions,
+  ]);
+  const canvas = layout.canvas;
 
   const [corsHost, setCorsHost] = useState("");
 
@@ -238,9 +238,8 @@ function IndexPage() {
       {post && (
         <PostContainer
           post={post}
-          canvas={canvas}
-          postSize={postSize}
-          postRef={postRef}
+          layout={layout}
+          measureRef={measureRef}
           rendering={rendering}
           screenshotRef={screenshotRef}
           options={options}

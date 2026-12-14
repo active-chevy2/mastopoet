@@ -1,26 +1,24 @@
 import { Ref, useEffect, useState } from "react";
 import PostItem, { Post } from "./PostItem";
-import { Options, postScale } from "../config";
-import { CanvasSize } from "../utils/use-canvas-size";
+import { Options, themeBackgrounds } from "../config";
+import { FitLayout } from "../utils/use-canvas-size";
 
 interface PostContainerProps {
   post: Post;
-  canvas: CanvasSize;
-  postSize: CanvasSize;
+  layout: FitLayout;
   rendering: boolean;
   screenshotRef: Ref<HTMLDivElement>;
-  postRef: Ref<HTMLDivElement>;
+  measureRef: Ref<HTMLDivElement>;
   options: Options;
   onImageLoadError: (host: string) => void;
 }
 
 export default function PostContainer({
   post,
-  canvas,
-  postSize,
+  layout,
   rendering,
   screenshotRef,
-  postRef,
+  measureRef,
   options,
   onImageLoadError,
 }: PostContainerProps) {
@@ -32,10 +30,24 @@ export default function PostContainer({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  const { canvas } = layout;
   const scale = rendering ? 1 : Math.min(1, (viewportWidth - 16) / canvas.width);
+  const radius = Math.round(canvas.width * 0.03);
 
   return (
     <div className="flex-center">
+      <div
+        className={`theme-${options.theme} fit-layout post-measure`}
+        ref={measureRef}
+        aria-hidden="true"
+      >
+        <PostItem
+          interactionsPref={options.interactions}
+          post={post}
+          onImageLoadError={() => undefined}
+          options={options}
+        />
+      </div>
       <div
         style={{
           width: canvas.width * scale,
@@ -43,40 +55,25 @@ export default function PostContainer({
         }}
       >
         <div
-          className={`theme-${options.theme} gradient-box canvas-box`}
+          className={`theme-${options.theme} fit-layout canvas-box`}
           style={{
             width: canvas.width,
             height: canvas.height,
-            borderRadius: rendering ? "0" : "1rem",
-            background: options.background,
+            borderRadius: radius,
+            background: themeBackgrounds[options.theme],
             transform: `scale(${scale})`,
             transformOrigin: "top left",
           }}
           ref={screenshotRef}
           data-testid="canvas-box"
         >
-          <div
-            style={{
-              width: 600 * postScale,
-              height: postSize.height * postScale,
-              flex: "none",
-            }}
-          >
-            <div
-              className="canvas-post"
-              style={{
-                transform: `scale(${postScale})`,
-                transformOrigin: "top left",
-              }}
-            >
-              <PostItem
-                refInstance={postRef}
-                interactionsPref={options.interactions}
-                post={post}
-                onImageLoadError={onImageLoadError}
-                options={options}
-              />
-            </div>
+          <div className="canvas-post" style={{ width: layout.postWidth }}>
+            <PostItem
+              interactionsPref={options.interactions}
+              post={post}
+              onImageLoadError={onImageLoadError}
+              options={options}
+            />
           </div>
         </div>
       </div>

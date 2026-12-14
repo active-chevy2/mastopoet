@@ -7,8 +7,6 @@ export const maxHeight = 200; // Max height (of gradient) after message height
 export const defaultHeight = 100;
 
 export const maxPostChars = 500; // Longer posts are cut off with "..."
-export const canvasPadding = 20; // Minimum space (px) around the post
-export const postScale = 1.5625; // Post size inside the image (1 = 100%)
 
 export const ratios = [
   { id: "1:1", label: "1:1 (Square)", w: 1, h: 1 },
