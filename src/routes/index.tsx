@@ -239,6 +239,7 @@ function IndexPage() {
         <PostContainer
           post={post}
           canvas={canvas}
+          postSize={postSize}
           postRef={postRef}
           rendering={rendering}
           screenshotRef={screenshotRef}

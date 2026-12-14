@@ -1,11 +1,12 @@
 import { Ref, useEffect, useState } from "react";
 import PostItem, { Post } from "./PostItem";
-import { Options } from "../config";
+import { Options, postScale } from "../config";
 import { CanvasSize } from "../utils/use-canvas-size";
 
 interface PostContainerProps {
   post: Post;
   canvas: CanvasSize;
+  postSize: CanvasSize;
   rendering: boolean;
   screenshotRef: Ref<HTMLDivElement>;
   postRef: Ref<HTMLDivElement>;
@@ -16,6 +17,7 @@ interface PostContainerProps {
 export default function PostContainer({
   post,
   canvas,
+  postSize,
   rendering,
   screenshotRef,
   postRef,
@@ -53,14 +55,28 @@ export default function PostContainer({
           ref={screenshotRef}
           data-testid="canvas-box"
         >
-          <div className="canvas-post">
-            <PostItem
-              refInstance={postRef}
-              interactionsPref={options.interactions}
-              post={post}
-              onImageLoadError={onImageLoadError}
-              options={options}
-            />
+          <div
+            style={{
+              width: 600 * postScale,
+              height: postSize.height * postScale,
+              flex: "none",
+            }}
+          >
+            <div
+              className="canvas-post"
+              style={{
+                transform: `scale(${postScale})`,
+                transformOrigin: "top left",
+              }}
+            >
+              <PostItem
+                refInstance={postRef}
+                interactionsPref={options.interactions}
+                post={post}
+                onImageLoadError={onImageLoadError}
+                options={options}
+              />
+            </div>
           </div>
         </div>
       </div>

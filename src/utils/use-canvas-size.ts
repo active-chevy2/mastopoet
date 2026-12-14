@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useState } from "react";
-import { canvasPadding, ratios, RatioId } from "../config";
+import { canvasPadding, postScale, ratios, RatioId } from "../config";
 
 export interface CanvasSize {
   width: number;
@@ -14,8 +14,8 @@ export function fitRatio(
 ): CanvasSize {
   const ratio = ratios.find((r) => r.id === ratioId) ?? ratios[0];
   const target = ratio.w / ratio.h;
-  const minW = postWidth + canvasPadding * 2;
-  const minH = postHeight + canvasPadding * 2;
+  const minW = postWidth * postScale + canvasPadding * 2;
+  const minH = postHeight * postScale + canvasPadding * 2;
   if (minW / minH > target) {
     return { width: minW, height: Math.ceil(minW / target) };
   }
