@@ -2,9 +2,12 @@ import { ForwardedRef } from "react";
 import { formatDate } from "../utils/util";
 import { InteractionsPreference, Options } from "../config";
 import DOMPurify from "dompurify";
+import Attachments from "./Attachments";
+import PollView from "./PollView";
+import { handleMediaError } from "../utils/media";
 
 export interface Post {
-  displayName: string;
+  displayName: string; // HTML!
   plainUsername: string;
   username: string;
   postURL: string; // Embed
@@ -33,6 +36,7 @@ export interface Reactions {
 export interface Attachment {
   type: string;
   url: string;
+  previewUrl?: string;
   aspectRatio: number;
   description?: string;
 }
@@ -44,8 +48,6 @@ export interface PostItemProps {
   onImageLoadError: (host: string) => void;
   options: Options;
 }
-
-const CORS_PROXY = "https://corsproxy.io";
 
 export default function PostItem({
   post,
@@ -72,18 +74,11 @@ export default function PostItem({
         <div className="avatar">
           <img
             src={avatarUrl}
-            alt={displayName}
+            alt=""
             crossOrigin="anonymous"
-            onError={({ currentTarget }) => {
-              if (currentTarget.src.startsWith(CORS_PROXY)) {
-                onImageLoadError(new URL(avatarUrl).host);
-              } else {
-                // Try CORS proxy
-                currentTarget.src = `${CORS_PROXY}?key=31bc7921&url=${encodeURIComponent(
-                  avatarUrl,
-                )}`;
-              }
-            }}
+            onError={({ currentTarget }) =>
+              handleMediaError(currentTarget, avatarUrl, onImageLoadError)
+            }
           />
         </div>
         <span className="display-name">
@@ -106,84 +101,11 @@ export default function PostItem({
         id="content"
         dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content) }}
       />
-      {attachments.length !== 0 && (
-        <div className="gallery-holder">
-          <div
-            className="image-gallery"
-            style={{
-              gridTemplateColumns: `repeat(${attachments.length <= 2 ? attachments.length : 2
-                }, minmax(0, 1fr))`,
-            }}
-          >
-            {attachments.map((attachment) => {
-              if (attachment.type === "image")
-                return (
-                  <img
-                    key={attachment.url}
-                    src={attachment.url}
-                    className="attachment"
-                    style={{ aspectRatio: `${attachment.aspectRatio} / 1` }}
-                    crossOrigin="anonymous"
-                    onError={({ currentTarget }) => {
-                      if (currentTarget.src.startsWith(CORS_PROXY)) {
-                        onImageLoadError(new URL(avatarUrl).host);
-                      } else {
-                        // Try CORS proxy
-                        currentTarget.src = `${CORS_PROXY}?key=31bc7921&url=${encodeURIComponent(
-                          avatarUrl,
-                        )}`;
-                      }
-                    }}
-                  />
-                );
-              if (attachment.type === "gifv")
-                return (
-                  <video
-                    key={attachment.url}
-                    src={attachment.url}
-                    className="attachment"
-                    style={{ aspectRatio: `${attachment.aspectRatio} / 1` }}
-                    muted
-                    playsInline
-                    controls={false}
-                    crossOrigin="anonymous"
-                    onError={({ currentTarget }) => {
-                      if (currentTarget.src.startsWith(CORS_PROXY)) {
-                        onImageLoadError(new URL(avatarUrl).host);
-                      } else {
-                        // Try CORS proxy
-                        currentTarget.src = `${CORS_PROXY}?key=31bc7921&url=${encodeURIComponent(
-                          avatarUrl,
-                        )}`;
-                      }
-                    }}
-                  />
-                );
-              return <div key={attachment.url}></div>;
-            })}
-          </div>
-        </div>
-      )}
-      {post.poll && (
-        <div className="poll">
-          {post.poll.map((option) => (
-            <div className="poll-option">
-              <p className="option-title">
-                <strong>{option.percentage}%</strong> {option.title}
-              </p>
-              <div
-                className={`option-bar ${post.poll
-                  ?.map((i) => i.votesCount)
-                  .sort((a, b) => b - a)[0] === option.votesCount
-                  ? "winner"
-                  : ""
-                  }`}
-                style={{ width: `${option.percentage}% ` }}
-              />
-            </div>
-          ))}
-        </div>
-      )}
+      <Attachments
+        attachments={attachments}
+        onImageLoadError={onImageLoadError}
+      />
+      <PollView poll={post.poll} />
       {post.reactions && (
         <div className="action-bar">
           {post.reactions?.map((val, index) => (
@@ -192,7 +114,7 @@ export default function PostItem({
                 <span className="emoji-reaction-unicode">{val.value}</span>
               )}
               {val.url && (
-                <img className="emoji-reaction-custom" src={val.url} />
+                <img className="emoji-reaction-custom" src={val.url} alt="" />
               )}
               <span className="emoji-reaction-count">{val.count}</span>
             </div>

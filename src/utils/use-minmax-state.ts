@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 /**
  * Numeric useState with min and max values
@@ -6,11 +6,13 @@ import { useState } from "react";
 export default function useMinmaxState(
   defaultValue: number,
   min: number,
-  max: number
+  max: number,
 ): [number, (value: number) => void] {
   const [value, setStateValue] = useState<number>(defaultValue);
-  const setValue = (value: number) =>
-    setStateValue(Math.min(Math.max(value, min), max));
+  const setValue = useCallback(
+    (value: number) => setStateValue(Math.min(Math.max(value, min), max)),
+    [min, max],
+  );
 
   return [value, setValue];
 }

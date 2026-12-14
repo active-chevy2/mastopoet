@@ -72,9 +72,7 @@ function EmbedPage() {
         setMessage("The embedded post was not found.");
       }
     })();
-  }, []);
-
-  /** End screenshotting */
+  }, [setHeight, setWidth]);
 
   return (
     <>

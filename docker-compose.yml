@@ -1,0 +1,19 @@
+services:
+  mastopoet:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_COMMIT_HASH: ${VITE_COMMIT_HASH:-unknown}
+        VITE_HIDE_DEVELOPER_KOFI_AD: ${VITE_HIDE_DEVELOPER_KOFI_AD:-false}
+        VITE_CORS_PROXY: ${VITE_CORS_PROXY:-https://corsproxy.io}
+        VITE_CORS_PROXY_KEY: ${VITE_CORS_PROXY_KEY:-31bc7921}
+    ports:
+      - "${HOST_PORT:-8080}:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

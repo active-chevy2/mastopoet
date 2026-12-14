@@ -2,6 +2,7 @@ import { AxiosError } from "axios";
 import { Attachment, Post, Reactions } from "../components/PostItem";
 import BaseInstance from "./BaseInstance";
 import { axiosInstance } from "../utils/axios";
+import { buildDisplayName, emojiTag, escapeHtml } from "../utils/html";
 
 interface MisskeyReaction {
   [emojiName: string]: number;
@@ -53,7 +54,7 @@ interface MisskeyFile {
   size: number;
   isSensitive: boolean;
   blurHash: string;
-  properties: MisskeyFileProperty;
+  properties?: MisskeyFileProperty;
   url: string;
   thumbnailUrl: string;
   comment: string;
@@ -98,10 +99,9 @@ class MisskeyCrossingInstanceException extends Error {}
 
 export default class MisskeyInstance extends BaseInstance {
   private regexEmojiMatch: RegExp = /:[^:\s]*:/gm;
-  private regexURIMatch: RegExp =
-    /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/gm;
-  private regexUserMatch: RegExp =
-    /(\B@[\w\d-_]+@([\w\d-]+\.)+[\w-]{2,4})|(\B@[\w\d-_]+)/gm;
+  // One pass over plain text: URL | @mention | #hashtag | :emoji:
+  private regexToken: RegExp =
+    /(https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,24}\b[-a-zA-Z0-9()@:%_+.~#?&/=]*)|(\B@[\w-]+(?:@(?:[\w-]+\.)+[\w-]{2,})?)|(\B#[\p{L}\p{N}_]+)|(:[^:\s]+:)/gu;
 
   public async execute(): Promise<Post> {
     // TODO: instance/api/notes/show [POST]
@@ -123,14 +123,16 @@ export default class MisskeyInstance extends BaseInstance {
 
       const username = `@${dataNote.user.username}@${this.url.host}`;
 
-      const attachments: Attachment[] = dataNote.files.map((val) => {
-        return {
-          type: "image",
-          url: val.url,
-          aspectRatio: 1,
-          description: val.comment,
-        };
-      });
+      const attachments: Attachment[] = (dataNote.files ?? []).map((val) => ({
+        type: this.fileType(val.type),
+        url: val.url,
+        previewUrl: val.thumbnailUrl || undefined,
+        aspectRatio:
+          val.properties?.width && val.properties?.height
+            ? val.properties.width / val.properties.height
+            : 1,
+        description: val.comment,
+      }));
 
       const avatarUrl = dataNote.user.avatarUrl;
 
@@ -143,22 +145,22 @@ export default class MisskeyInstance extends BaseInstance {
         content = this.parseContent(contentEmoji, dataNote.text);
       }
 
-      const regexDisplayNameEmoji = dataNote.user.name.match(
-        this.regexEmojiMatch,
-      );
+      const rawName = dataNote.user.name || dataNote.user.username;
       const displayNameEmoji = await this.parseArrayEmoji(
-        !regexDisplayNameEmoji ? [] : regexDisplayNameEmoji,
+        rawName.match(this.regexEmojiMatch) ?? [],
       );
-      const displayName = this.replaceEmoji(
-        displayNameEmoji,
-        dataNote.user.name,
+      const displayName = buildDisplayName(
+        rawName,
+        Object.entries(displayNameEmoji).map(([shortcode, url]) => ({
+          shortcode,
+          url,
+        })),
       );
 
       const reactions = await this.fetchReaction(
         dataNote.reactions,
         dataNote.reactionEmojis,
       );
-      console.log(reactions);
 
       return {
         username,
@@ -171,7 +173,9 @@ export default class MisskeyInstance extends BaseInstance {
         boosts: dataNote.renoteCount,
         comments: dataNote.repliesCount,
         postURL: dataNote.url || dataNote.uri || "",
-        profileURL: `https://${dataNote.user.host}/@${dataNote.user.username}`,
+        profileURL: `https://${dataNote.user.host || this.url.host}/@${
+          dataNote.user.username
+        }`,
         favourites: this.parseReactionToFavourites(dataNote.reactions),
         date: new Date(dataNote.createdAt),
       };
@@ -257,63 +261,64 @@ export default class MisskeyInstance extends BaseInstance {
 
     await Promise.all(
       newSetlist.map(async (val) => {
-        retSetlist[val] = await this.getEmojiFromInstance(val);
+        try {
+          retSetlist[val] = await this.getEmojiFromInstance(val);
+        } catch (e) {
+          // Not a custom emoji (e.g. "12:30:45"), leave as plain text
+        }
       }),
     );
 
     return retSetlist;
   }
 
-  private replaceEmoji(emojiList: TEmojiReplacer, text: string): string {
-    Object.keys(emojiList).forEach((val) => {
-      text = text.replaceAll(
-        `:${val}:`,
-        `<img class="emoji" src="${emojiList[val]}" />`,
-      );
-    });
-    return text;
+  private fileType(mime: string | undefined): string {
+    if (mime?.startsWith("video/")) return "video";
+    if (mime?.startsWith("audio/")) return "audio";
+    return "image";
+  }
+
+  private link(href: string, label: string): string {
+    return `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+  }
+
+  private parseInline(emoji: TEmojiReplacer, text: string): string {
+    let html = "";
+    let last = 0;
+
+    for (const match of text.matchAll(this.regexToken)) {
+      const [token, uri, user, hashtag, emojiToken] = match;
+      html += escapeHtml(text.slice(last, match.index));
+      last = (match.index ?? 0) + token.length;
+
+      if (uri) {
+        const trimmed = uri.replace(/[.,;:!?]+$/, "");
+        last -= uri.length - trimmed.length;
+        html += this.link(new URL(trimmed).toString(), trimmed);
+      } else if (user) {
+        html += this.link(`https://${this.url.host}/${user}`, user);
+      } else if (hashtag) {
+        html += this.link(
+          new URL(
+            `https://${this.url.host}/tags/${encodeURIComponent(hashtag.substring(1))}`,
+          ).toString(),
+          hashtag,
+        );
+      } else {
+        const name = emojiToken.slice(1, -1);
+        html += emoji[name]
+          ? emojiTag(name, emoji[name])
+          : escapeHtml(emojiToken);
+      }
+    }
+
+    return (html + escapeHtml(text.slice(last))).replace(/\n/g, "<br />");
   }
 
   private parseContent(emoji: TEmojiReplacer, text: string): string {
-    // Set paragraph
-    text =
-      "<p>" +
-      text.replace(/\n([ \t]*\n)+/g, "</p><p>").replace("\n", "<br />") +
-      "</p>";
-
-    // Parch URI
-    const matchURI = text.match(this.regexURIMatch);
-    if (matchURI)
-      matchURI.forEach((val) => {
-        const uri = new URL(val);
-        text = text.replace(val, `<a href="${uri.toString()}">${val}</a>`);
-      });
-
-    // Parse hashtags
-    const hashtags = text
-      .replace(/\s+/g, " ")
-      .split(" ")
-      .filter((x) => x[0] === "#");
-    hashtags.forEach((val) => {
-      text = text.replace(
-        val,
-        `<a href="${new URL(
-          `https://${this.url.host}/tags/${val.substring(1)}`,
-        ).toString()}">${val}</a>`,
-      );
-    });
-
-    // Parse user
-    const users = text.match(this.regexUserMatch);
-    if (users)
-      users.forEach((val) => {
-        const uri = new URL(`https://${this.url.host}/${val}`);
-        text = text.replace(val, `<a href="${uri.toString()}">${val}</a>`);
-      });
-
-    // Parse Emoji
-    text = this.replaceEmoji(emoji, text);
-
-    return text;
+    return text
+      .split(/\n(?:[ \t]*\n)+/)
+      .map((paragraph) => `<p>${this.parseInline(emoji, paragraph)}</p>`)
+      .join("");
   }
 }
