@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Post } from "../components/PostItem";
 import html2canvas from "html2canvas";
-import { copyAltText, downloadURI, generateAltText } from "../utils/util";
+import {
+  copyAltText,
+  downloadURI,
+  generateAltText,
+  truncateHtml,
+} from "../utils/util";
 import emojiRegex from "emoji-regex";
 import emoji from "emojilib";
 import PostContainer from "../components/PostContainer";
-import useMinmaxState from "../utils/use-minmax-state";
+import usePostSize, { fitRatio } from "../utils/use-canvas-size";
 import {
   Options,
-  defaultHeight,
-  defaultWidth,
-  maxHeight,
-  maxWidth,
+  defaultRatio,
+  maxPostChars,
   themeBackgrounds,
   welcomePost,
 } from "../config";
@@ -26,7 +29,11 @@ import addExif from "../utils/piexif";
 type ExportFormat = "jpg" | "png";
 
 function IndexPage() {
-  const [post, setPost] = useState<Post>(welcomePost);
+  const [fullPost, setPost] = useState<Post>(welcomePost);
+  const post = useMemo(
+    () => ({ ...fullPost, content: truncateHtml(fullPost.content, maxPostChars) }),
+    [fullPost],
+  );
   const [message, setMessage] = useState("");
   const [rendering, setRendering] = useState(false);
   const [options, setOptions] = useObjectState<Options>(
@@ -40,8 +47,13 @@ function IndexPage() {
           language: "en",
         },
   );
-  const [width, setWidth] = useMinmaxState(defaultWidth, 0, maxWidth);
-  const [height, setHeight] = useMinmaxState(defaultHeight, 0, maxHeight);
+  const postRef = useRef<HTMLDivElement>(null);
+  const postSize = usePostSize(postRef, [post, options.theme, options.interactions]);
+  const canvas = fitRatio(
+    postSize.width,
+    postSize.height,
+    options.ratio ?? defaultRatio,
+  );
 
   const [corsHost, setCorsHost] = useState("");
 
@@ -144,15 +156,13 @@ function IndexPage() {
         try {
           const response = await fetchPost(url);
           setPost(response);
-          setHeight(defaultHeight);
-          setWidth(defaultWidth);
           setCorsHost("");
         } catch (e) {
           setMessage("Query URL is not a valid post");
         }
       })();
     }
-  }, [setHeight, setWidth]);
+  }, []);
 
   /** End screenshotting */
 
@@ -173,8 +183,6 @@ function IndexPage() {
           try {
             const response = await fetchPost(url);
             setPost(response);
-            setHeight(defaultHeight);
-            setWidth(defaultWidth);
             setCorsHost("");
           } catch (e) {
             setMessage(
@@ -187,7 +195,7 @@ function IndexPage() {
         <OptionsEditor
           options={options}
           setOptions={setOptions}
-          width={width}
+          canvas={canvas}
         />
       )}
       <div
@@ -219,16 +227,6 @@ function IndexPage() {
             >
               {copyStatus === "copied" ? "Copied!" : "Copy ALT text"}
             </button>
-            <button
-              className="render-button secondary"
-              onClick={() => {
-                setWidth(defaultWidth);
-                setHeight(defaultHeight);
-              }}
-              data-testid="reset-padding-button"
-            >
-              Reset padding
-            </button>
           </>
         )}
       </div>
@@ -240,10 +238,8 @@ function IndexPage() {
       {post && (
         <PostContainer
           post={post}
-          height={height}
-          setHeight={setHeight}
-          width={width}
-          setWidth={setWidth}
+          canvas={canvas}
+          postRef={postRef}
           rendering={rendering}
           screenshotRef={screenshotRef}
           options={options}

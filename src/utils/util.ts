@@ -53,6 +53,41 @@ export function htmlToPlainText(html: string) {
   return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+/** Cuts post HTML to `max` visible characters, ending with "..." */
+export function truncateHtml(html: string, max: number) {
+  const doc = new DOMParser().parseFromString(
+    DOMPurify.sanitize(html),
+    "text/html",
+  );
+  let count = 0;
+  let done = false;
+  let truncated = false;
+  const walk = (node: Node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (done) {
+        child.remove();
+        continue;
+      }
+      if (child.nodeType === Node.TEXT_NODE) {
+        const chars = Array.from(child.textContent ?? "");
+        if (count + chars.length > max) {
+          child.textContent =
+            chars.slice(0, max - count).join("").trimEnd() + "...";
+          done = true;
+          truncated = true;
+        } else {
+          count += chars.length;
+        }
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        if ((child as Element).classList.contains("invisible")) continue;
+        walk(child);
+      }
+    }
+  };
+  walk(doc.body);
+  return truncated ? doc.body.innerHTML : html;
+}
+
 export function generateAltText(post: Post, options: Options) {
   const language = (lang[options.language] as LangItem) || lang.en;
 

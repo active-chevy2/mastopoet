@@ -267,6 +267,19 @@ body {
   position: relative;
 }
 
+.canvas-box {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.canvas-post {
+  flex: none;
+  width: 600px;
+}
+
 .gradient {
   /* fallback for old browsers */
   /* Chrome 10-25, Safari 5.1-6 */

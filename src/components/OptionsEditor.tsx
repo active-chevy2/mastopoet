@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { InteractionsPreference, Options, Theme } from "../config";
+import {
+  InteractionsPreference,
+  Options,
+  RatioId,
+  Theme,
+  defaultRatio,
+  ratios,
+} from "../config";
+import { CanvasSize } from "../utils/use-canvas-size";
 
 const toHexColor = (value: string) =>
   /^#[0-9a-f]{6}$/i.test(value) ? value : "#6364ff";
@@ -7,7 +15,7 @@ const toHexColor = (value: string) =>
 interface OptionsProps {
   options: Options;
   setOptions: (options: Options) => void;
-  width: number;
+  canvas: CanvasSize;
 }
 
 const colorPresets = [
@@ -23,7 +31,7 @@ const colorPresets = [
 export default function OptionsEditor({
   options,
   setOptions,
-  width,
+  canvas,
 }: OptionsProps) {
   const [customOpen, setCustomOpen] = useState(false);
   const [customBackground, setCustomBackground] = useState(options.background);
@@ -54,6 +62,27 @@ export default function OptionsEditor({
           </select>
         </div>
         <div className="option">
+          <label htmlFor="ratio-select">Image ratio</label>
+          <select
+            name="ratio-select"
+            id="ratio-select"
+            data-testid="ratio-select"
+            value={options.ratio ?? defaultRatio}
+            onChange={(event) =>
+              setOptions({
+                ...options,
+                ratio: event.currentTarget.value as RatioId,
+              })
+            }
+          >
+            {ratios.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="option">
           <label htmlFor="scale-select">Output scale</label>
           <select
             name="scale-select"
@@ -66,11 +95,11 @@ export default function OptionsEditor({
               })
             }
           >
-            <option value="1">1x (width {600 + width})</option>
-            <option value="2">2x (width {(600 + width) * 2})</option>
-            <option value="3">3x (width {(600 + width) * 3})</option>
-            <option value="4">4x (width {(600 + width) * 4})</option>
-            <option value="6">6x (width {(600 + width) * 6})</option>
+            {[1, 2, 3, 4, 6].map((n) => (
+              <option key={n} value={n}>
+                {n}x ({canvas.width * n} × {canvas.height * n} px)
+              </option>
+            ))}
           </select>
         </div>
       </div>
