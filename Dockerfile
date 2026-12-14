@@ -1,20 +1,24 @@
 # BUILD APPLICATION STEP
-FROM node:18-alpine as build
-
-RUN mkdir -p /usr/src/app
+FROM node:20-alpine AS build
 
 WORKDIR /usr/src/app
 
-COPY package.json .
-COPY package-lock.json .
+COPY package.json package-lock.json ./
 
-RUN npm ci --verbose
+RUN npm ci
 
 COPY . .
 
-# vite.config.ts falls back to this when no .git directory is available
+# Vite bakes VITE_* variables into the static bundle at build time
 ARG VITE_COMMIT_HASH=unknown
+ARG VITE_HIDE_DEVELOPER_KOFI_AD=false
+ARG VITE_CORS_PROXY=https://corsproxy.io
+ARG VITE_CORS_PROXY_KEY=31bc7921
+
 ENV VITE_COMMIT_HASH=$VITE_COMMIT_HASH
+ENV VITE_HIDE_DEVELOPER_KOFI_AD=$VITE_HIDE_DEVELOPER_KOFI_AD
+ENV VITE_CORS_PROXY=$VITE_CORS_PROXY
+ENV VITE_CORS_PROXY_KEY=$VITE_CORS_PROXY_KEY
 
 RUN npm run build
 
@@ -26,4 +30,4 @@ COPY --from=build /usr/src/app/dist/ /usr/share/nginx/html/
 
 EXPOSE 80
 
-CMD ["nginx", "-g", "daemon off;" ]
+CMD ["nginx", "-g", "daemon off;"]
