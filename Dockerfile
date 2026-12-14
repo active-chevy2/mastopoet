@@ -3,9 +3,9 @@ FROM node:20-alpine AS build
 
 WORKDIR /usr/src/app
 
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json* ./
 
-RUN npm ci
+RUN npm install --no-audit --no-fund
 
 COPY . .
 
