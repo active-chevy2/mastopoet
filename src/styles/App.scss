@@ -206,7 +206,23 @@ body {
   margin-bottom: 2rem;
 
   &.button-grid {
+    flex-wrap: wrap;
     gap: 1rem;
+
+    @media screen and (max-width: 600px) {
+      display: grid;
+      gap: 0.75rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 0 1rem;
+
+      .render-button {
+        padding: 10px 12px;
+      }
+    }
+
+    @media screen and (max-width: 340px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 

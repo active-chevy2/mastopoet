@@ -160,16 +160,7 @@ function IndexPage() {
     <>
       <div className="center-text">
         <h1>Mastopoet</h1>
-        <p>
-          The Mastodon post screenshot tool, running v{__APP_VERSION__} (
-          <a
-            href="https://github.com/raikasdev/mastopoet"
-            className="commit-link"
-          >
-            {__COMMIT_HASH__}
-          </a>
-          )
-        </p>
+        <p>The Mastodon post screenshot tool</p>
         <p data-testid="message" role="status">
           {message}
         </p>
